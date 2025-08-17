@@ -184,6 +184,26 @@ How many customers are there (y).
 Before your final group by you should have the product of those two queries (x*y).  */
 
 
+WITH vendor_products AS (
+  SELECT 
+    v.vendor_name,
+    p.product_name,
+    vi.original_price
+  FROM vendor_inventory vi
+  JOIN vendor v ON vi.vendor_id = v.vendor_id
+  JOIN product p ON vi.product_id = p.product_id
+  GROUP BY v.vendor_name, p.product_name, vi.original_price
+),
+customer_count AS (
+  SELECT COUNT(*) AS total_customers FROM customer
+)
+SELECT 
+  vp.vendor_name,
+  vp.product_name,
+  (5 * cc.total_customers * vp.original_price) AS total_sales
+FROM vendor_products vp
+CROSS JOIN customer_count cc;
+
 
 -- INSERT
 /*1.  Create a new table "product_units". 
@@ -191,19 +211,48 @@ This table will contain only products where the `product_qty_type = 'unit'`.
 It should use all of the columns from the product table, as well as a new column for the `CURRENT_TIMESTAMP`.  
 Name the timestamp column `snapshot_timestamp`. */
 
+-- Creating the new table "product_units"
+CREATE TABLE product_units AS
+SELECT 
+    *,
+    CURRENT_TIMESTAMP AS snapshot_timestamp
+FROM product
+WHERE product_qty_type = 'unit';
+
 
 
 /*2. Using `INSERT`, add a new row to the product_units table (with an updated timestamp). 
 This can be any product you desire (e.g. add another record for Apple Pie). */
 
-
+-- Inserting a new row (example: Apple Pie) into "product_units"
+INSERT INTO product_units (
+    product_id,
+    product_name,
+    product_size,
+    product_category_id,
+    product_qty_type,
+    snapshot_timestamp
+)
+SELECT 
+    product_id,
+    product_name,
+    product_size,
+    product_category_id,
+    product_qty_type,
+    CURRENT_TIMESTAMP
+FROM product
+WHERE product_name = 'Apple Pie'
+  AND product_qty_type = 'unit'
+LIMIT 1;
 
 -- DELETE
 /* 1. Delete the older record for the whatever product you added. 
 
 HINT: If you don't specify a WHERE clause, you are going to have a bad time.*/
 
-
+DELETE FROM product_units
+WHERE product_name = 'Apple Pie'
+  AND snapshot_timestamp < CURRENT_TIMESTAMP;
 
 -- UPDATE
 /* 1.We want to add the current_quantity to the product_units table. 
@@ -223,5 +272,26 @@ Finally, make sure you have a WHERE statement to update the right row,
 When you have all of these components, you can run the update statement. */
 
 
+-- Remove the column for test
+
+ALTER TABLE product_units
+DROP COLUMN current_quantity;
+
+-- Add the new column
+ALTER TABLE product_units
+ADD current_quantity INT;
+
+-- Update current_quantity for each product using the last quantity from vendor_inventory, setting NULLs to 0
+
+UPDATE product_units
+SET current_quantity = COALESCE(
+    (
+        SELECT vi.quantity
+        FROM vendor_inventory vi
+        WHERE vi.product_id = product_units.product_id
+        ORDER BY vi.market_date DESC
+        LIMIT 1
+    ), 0
+);
 
 
