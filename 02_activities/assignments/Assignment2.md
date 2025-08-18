@@ -54,7 +54,41 @@ The store wants to keep customer addresses. Propose two architectures for the CU
 **HINT:** search type 1 vs type 2 slowly changing dimensions. 
 
 ```
-Your answer...
+In order to keep a customer addresses table to store postal address information, a data warehousing technique called slowly changing dimensions (SCD) to store such type of data can be implemented. SCD offer multiple different architectures for storing slowly changing data and for our use-case, we will be focusing on type 1 and type 2.
+
+Type 1: Overwrite original
+Summary: The CUSTOMER_ADDRESS table stores the most recent postal address information and if that address changes over time, data is simply overwritten with the new information and its history is not retained. See the tentative design with column names below
+
+CUSTOMER_ADDRESS
+----------------
+customer_id PK, FK → customer.customer_id
+street
+city
+state
+postal_code
+country
+last_updated
+
+
+This type of design is for entries where historical data is not needed, eg: which address to send this book to.
+
+Type 2: Retain history
+Summary: The CUSTOMER_ADDRESS table has a few more columns per customer and each time a new address is added, it is stored in a new row with its own associating metadata added to indicate validity and activity. See the tentative design below
+
+CUSTOMER_ADDRESS
+----------------
+customer_address_id PK
+customer_id FK → customer.customer_id
+street
+city
+state
+postal_code
+country
+effective_start_date
+effective_end_date
+is_current (Y/N)
+
+Most current address is flagged in the is_current column and effective dates for all previous address. This is used on the customer-facing interface when the customer wants to add multiple addresses. It can also be used in tracking personnel and analyzing demographic shifts.
 ```
 
 ***
